@@ -214,7 +214,7 @@ To serve it as a cacheable asset, import `audiocrate/worklet` and pass
 
 ## Status
 
-**0.4.0.** Expect breaking changes in minor versions until 1.0.
+**0.5.0.** Expect breaking changes in minor versions until 1.0.
 
 Known limits: mobile voice budgets are estimated rather than profiled.
 

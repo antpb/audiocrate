@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.5.0
+
+hc_dynEQ gains the AU's FINISH limiter. It stays off unless a project turns
+it on, so a mix saved before it existed plays as it did. On, output gain
+sits in front of a lookahead true-peak limiter, RELIEF can take the overflow
+out of the band that holds it, and the kernel reports the PUSH that lands
+what it has heard on the target.
+
+### Added
+
+- **hc_dynEQ's FINISH limiter** (`examples/dyneq`). The stage after the EQ
+  and compressor, in the same WASM kernel as the AU. Parameters, at the AU's
+  addresses: `limOn` (60), `limPush` (61), `limCeiling` (62), `limRelease`
+  (63), `limRelief` (64), `limTarget` (65). Defaults are the stage off. A
+  project with no `param_60` through `param_65` decodes to those defaults,
+  and with the stage off the render path is the one 0.4.0 shipped.
+- With the stage on, output gain moves ahead of the limiter, so nothing sits
+  between the ceiling and the output. It looks ahead 2 ms plus the 12 frames
+  its 8x true-peak estimator needs: 108 samples at 48 kHz, 100 at 44.1.
+  `latencySamples` reports that only while the stage is on.
+  `DYNEQ_LIMITER_LATENCY_SAMPLES` is the 48 kHz figure the plugin advertises,
+  because a plugin is not told the rate. Turning the stage on or off ramps
+  through silence in about 5 ms, since the latency changes and the two paths
+  cannot crossfade.
+- **Readouts.** `poll()` adds `limiter` (`DyneqLimiterReadout`): gain
+  reduction over the last block, integrated LUFS at the current PUSH
+  (`songLufs`, null until about 3 seconds), short-term LUFS, how long it has
+  heard, the RELIEF dip per band, and `matchPush`. `matchPush` is the PUSH
+  that lands the heard audio on `limTarget`, stopping short where reaching
+  the target would mean the limiter eating more than 6 dB. The AU's momentary
+  MATCH and BEFORE/AFTER controls are not parameters, because the AU never
+  saves them. On the web, MATCH is `limPush = poll().limiter.matchPush`.
+- **RELIEF.** Up to 9 dB of peaking dip at the EQ centres, driven by how far
+  the input sits over the ceiling and by which band holds the energy, so the
+  limiter does less of that work.
+
 ## 0.4.0
 
 A track can play a stream, a homecrate project's crate AU plays on the web

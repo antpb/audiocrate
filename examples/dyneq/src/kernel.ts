@@ -11,6 +11,21 @@ import { claimSendSlot, publishSend, readSendMax, releaseSendSlot } from './enve
 
 export { DYNEQ_KERNEL_SLOT, SEND_KERNEL_SLOT } from './kernelSlot';
 
+/** What `poll()` reports for the FINISH stage (the AU's limiter glass). */
+export interface DyneqLimiterReadout {
+  /** Deepest limiter gain over the last block, dB (0 = not limiting). */
+  gainReductionDb: number;
+  /** Integrated LUFS the limiter delivers at the current PUSH for everything heard; null until about 3 s. */
+  songLufs: number | null;
+  /** LUFS of the last 3 s after the limiter; null until measured. */
+  shortLufs: number | null;
+  heardSeconds: number;
+  /** Current RELIEF dip per EQ band, dB (<= 0). */
+  reliefDb: number[];
+  /** The `limPush` that lands the heard audio on `limTarget`: what the AU's MATCH pad sets. */
+  matchPush: number;
+}
+
 export interface DyneqKernelPayload {
   /** `dyneq.wasm` bytes. */
   wasm: ArrayBuffer;
@@ -61,7 +76,23 @@ class DyneqKernel implements KernelProcessor {
 
   poll(): unknown {
     if (!this.handle) return undefined;
-    return { follower: this.mod._dyneq_follower(this.handle), gainReduction: this.mod._dyneq_gain_reduction(this.handle) };
+    const mod = this.mod;
+    const h = this.handle;
+    const lufs = (v: number) => (v > -99 ? v : null);
+    const limiter: DyneqLimiterReadout = {
+      gainReductionDb: mod._dyneq_lim_reduction_db(h),
+      songLufs: lufs(mod._dyneq_lim_song(h)),
+      shortLufs: lufs(mod._dyneq_lim_short(h)),
+      heardSeconds: mod._dyneq_lim_heard(h),
+      reliefDb: [0, 1, 2, 3, 4].map((band) => mod._dyneq_lim_relief_db(h, band)),
+      matchPush: mod._dyneq_lim_match_push(h),
+    };
+    return { follower: mod._dyneq_follower(h), gainReduction: mod._dyneq_gain_reduction(h), limiter };
+  }
+
+  /** The limiter's lookahead, and only while it is on (108 frames at 48 kHz). */
+  latencySamples(): number {
+    return this.handle ? this.mod._dyneq_latency(this.handle) : 0;
   }
 
   dispose(): void {

@@ -34,4 +34,13 @@ EMSCRIPTEN_KEEPALIVE void dyneq_process(Handle *h, int frames, int stereo_in, fl
 }
 EMSCRIPTEN_KEEPALIVE float dyneq_follower(Handle *h) { return h->kernel.followerLevel(); }
 EMSCRIPTEN_KEEPALIVE float dyneq_gain_reduction(Handle *h) { return h->kernel.gainReduction(); }
+
+/* FINISH stage (limiter). Loudness figures are LUFS, -100 = nothing heard yet. */
+EMSCRIPTEN_KEEPALIVE int dyneq_latency(Handle *h) { return h->kernel.limiterLatencySamples(); }
+EMSCRIPTEN_KEEPALIVE float dyneq_lim_reduction_db(Handle *h) { return h->kernel.limGainReductionDb(); }
+EMSCRIPTEN_KEEPALIVE float dyneq_lim_song(Handle *h) { return h->kernel.songLoudness(); }
+EMSCRIPTEN_KEEPALIVE float dyneq_lim_short(Handle *h) { return h->kernel.limLoudnessShort(); }
+EMSCRIPTEN_KEEPALIVE float dyneq_lim_heard(Handle *h) { return h->kernel.limHeardSeconds(); }
+EMSCRIPTEN_KEEPALIVE float dyneq_lim_relief_db(Handle *h, int band) { return h->kernel.limReliefDb(band); }
+EMSCRIPTEN_KEEPALIVE float dyneq_lim_match_push(Handle *h) { return h->kernel.matchPush(); }
 }

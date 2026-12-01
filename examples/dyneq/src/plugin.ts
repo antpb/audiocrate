@@ -26,6 +26,9 @@ export const HOMECRATE_SEND_SUBTYPE = 0x73656e64;
 /** `NAMp`, the manufacturer both register under. */
 export const HOMECRATE_DYNEQ_MANUFACTURER = 0x4e414d70;
 
+/** hc_dynEQ's latency with the FINISH limiter on, at 48 kHz. */
+export const DYNEQ_LIMITER_LATENCY_SAMPLES = 108;
+
 export interface AddressedPreset {
   params: Record<string, number>;
 }
@@ -64,6 +67,13 @@ export const dyneqPlugin: AudioMaterialPlugin<AddressedPreset> = {
     componentTypes: [AU_TYPE_EFFECT, AU_TYPE_MUSIC_EFFECT],
   },
   ...addressed(dyneqParams),
+  // The FINISH limiter looks ahead 2 ms plus the 12 frames its true-peak
+  // estimator needs, and only while it is on. A plugin is not told the
+  // sample rate, so this is the 48 kHz figure (the kernel reports its own
+  // exact one through `latencySamples()`; at 44.1 kHz it is 100).
+  latencySamples(m) {
+    return m.getParam('limOn') >= 0.5 ? DYNEQ_LIMITER_LATENCY_SAMPLES : 0;
+  },
   async bindLiveVoice(voice, _material, binaries) {
     const wasm = binaries[DYNEQ_KERNEL_SLOT];
     if (!wasm) {

@@ -10,7 +10,7 @@ mkdir -p "$OUT"
   --pre-js "$ROOT/../../synth/wasm/synth_fx_pre.js" \
   -s MODULARIZE=1 -s EXPORT_ES6=1 -s EXPORT_NAME=createDyneqModule \
   -s ENVIRONMENT=web,worker,node -s ALLOW_MEMORY_GROWTH=1 -s INITIAL_MEMORY=16777216 \
-  -s EXPORTED_FUNCTIONS='["_dyneq_create","_dyneq_destroy","_dyneq_set_param","_dyneq_buffer","_dyneq_process","_dyneq_follower","_dyneq_gain_reduction"]' \
+  -s EXPORTED_FUNCTIONS='["_dyneq_create","_dyneq_destroy","_dyneq_set_param","_dyneq_buffer","_dyneq_process","_dyneq_follower","_dyneq_gain_reduction","_dyneq_latency","_dyneq_lim_reduction_db","_dyneq_lim_song","_dyneq_lim_short","_dyneq_lim_heard","_dyneq_lim_relief_db","_dyneq_lim_match_push"]' \
   -s EXPORTED_RUNTIME_METHODS='["HEAPF32"]' \
   -o "$OUT/dyneq.js"
 ls -lh "$OUT/dyneq.js" "$OUT/dyneq.wasm"

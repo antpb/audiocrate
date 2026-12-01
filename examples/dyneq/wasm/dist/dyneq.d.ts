@@ -8,6 +8,13 @@ export interface DyneqModule {
   _dyneq_process(handle: number, frames: number, stereoIn: number, bus: number): void;
   _dyneq_follower(handle: number): number;
   _dyneq_gain_reduction(handle: number): number;
+  _dyneq_latency(handle: number): number;
+  _dyneq_lim_reduction_db(handle: number): number;
+  _dyneq_lim_song(handle: number): number;
+  _dyneq_lim_short(handle: number): number;
+  _dyneq_lim_heard(handle: number): number;
+  _dyneq_lim_relief_db(handle: number, band: number): number;
+  _dyneq_lim_match_push(handle: number): number;
 }
 export default function createDyneqModule(opts?: {
   wasmBinary?: ArrayBuffer | Uint8Array;
