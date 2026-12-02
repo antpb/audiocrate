@@ -28,6 +28,15 @@ function registry(): Set<string> {
   return names;
 }
 
+/**
+ * Whether `name` is already registered in this worklet realm by any copy of
+ * audiocrate. A worklet add-on checks this to stay silent when the host's own
+ * worklet build already carries the same processor.
+ */
+export function isProcessorRegistered(name: string): boolean {
+  return registry().has(name);
+}
+
 export function registerProcessorOnce(name: string, ctor: ProcessorCtor): boolean {
   const names = registry();
   if (names.has(name)) {

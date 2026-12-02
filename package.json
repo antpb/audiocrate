@@ -1,6 +1,6 @@
 {
   "name": "audiocrate",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A scene graph and AudioMaterial system for audio, organized like three.js. Serialisable DSP that the same interpreter runs offline and in an AudioWorklet.",
   "keywords": [
     "audio",
@@ -61,6 +61,8 @@
       "default": "./dist/testing/index.js"
     },
     "./worklet": "./dist/crate-voice-processor.js",
+    "./worklet/ir": "./dist/worklet-addons/ir.js",
+    "./worklet/foa": "./dist/worklet-addons/foa.js",
     "./homecrate": {
       "types": "./dist/homecrate/index.d.ts",
       "default": "./dist/homecrate/index.js"
@@ -71,7 +73,7 @@
   },
   "files": [
     "dist",
-    "docs",
+    "docs/*.md",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"

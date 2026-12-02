@@ -41,7 +41,7 @@ beforeEach(() => {
     registered = cls as ProcessorClass;
   };
   // A fresh name each time: registration is idempotent per name, which is what
-  // lets `defineCrateVoiceProcessor` call it without a host having to care.
+  // lets a host's worklet entry and `foaEncoderAddon` both call it safely.
   defineCrateFoaEncoder(`test-foa-${nameCounter++}`);
 });
 

@@ -54,6 +54,7 @@ import {
   midiVelocity,
   type MidiInletReading,
 } from '../../src/index';
+import { foaEncoderAddon } from '../../src/index';
 import { patcherKernelBinaries } from './kernels';
 import { fillTimelineScene, editorTimelineSource, overlaySpread, patchUsesTimeline, resetTimelineScene, type TimelineLane } from './timelineScene';
 import { openInput, type OpenInputResult } from './host/crateAudioInput';
@@ -369,18 +370,18 @@ export class PatchAudio {
       editor.editor.getNodes().map((node) => ({ id: node.id, kind: editor.kinds.get(node.id) ?? '' })),
       editor.editor.getConnections().map((conn) => ({ source: conn.source, target: conn.target })),
     );
-    // `crate-foa-encoder` lives in the same bundle as the voice processor,
-    // and `new AudioWorkletNode` throws for a name that is not registered
-    // yet. A patch may contain a spatial node and no instrument, so waiting
-    // for the first voice to load the module is not enough.
+    // `crate-foa-encoder` is a worklet add-on, and `new AudioWorkletNode`
+    // throws for a name that is not registered yet. Load it before any
+    // spatial node is built. It skips itself when the editor's worklet build
+    // (homecrate's) already carries the encoder.
     if (editor.editor.getNodes().some((n) => {
       const k = editor.kinds.get(n.id) ?? '';
       return isSpatialSourceKind(k) || isSpatialMasterKind(k);
     })) {
       try {
-        await renderer.ensureWorkletLoaded();
+        await renderer.loadAddon(foaEncoderAddon);
       } catch (err) {
-        console.warn('[crate-patcher] worklet did not load; spatial nodes will be passthrough', err);
+        console.warn('[crate-patcher] FOA encoder add-on did not load; spatial nodes will be passthrough', err);
       }
       if (token !== this.armToken) return;
     }

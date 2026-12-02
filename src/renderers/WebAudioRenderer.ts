@@ -3,6 +3,7 @@ import type { ASLGraphDescriptor } from '../asl/graph';
 import { auxAudioPorts } from '../asl/ports';
 import type { MeterReading } from '../asl/analysis';
 import { crateWorkletUrls } from './worklet/workletUrls';
+import { workletAddonUrls, type WorkletAddon } from './worklet/addons';
 
 export interface VoiceHandle {
   /** The underlying AudioWorkletNode; connect it into a graph like any other node. */
@@ -52,6 +53,13 @@ export interface VoiceHandle {
    * a host may post them in the same turn as `loadKernel`.
    */
   sendKernel(slot: string, message: unknown): void;
+  /**
+   * Loads a worklet add-on (`irKernelAddon`, `foaEncoderAddon`, a host's own)
+   * into this voice's AudioContext, once per context. A plugin calls this
+   * before `loadKernel` for a slot that lives in an add-on. Optional so a
+   * host's own `VoiceHandle` implementation stays valid without it.
+   */
+  loadAddon?(addon: WorkletAddon): Promise<void>;
   midiNoteOn(note: number, velocity: number, when?: number): void;
   midiNoteOff(note: number, when?: number): void;
   midiControlChange(cc: number, value: number, when?: number): void;
@@ -142,6 +150,37 @@ function sharedLoads(context: AudioContext): Map<string, SharedWorkletLoad> | un
 }
 
 /**
+ * Tries each candidate URL until one loads, and returns the one that did.
+ *
+ * Every failure is kept and reported together. A host that gets here has a
+ * page with no audio and needs to know what each attempt actually said,
+ * because "addModule failed" on its own has sent more than one person
+ * looking at their DSP.
+ */
+async function addFirstModule(context: AudioContext, urls: readonly string[], what: string): Promise<string> {
+  if (!context.audioWorklet) {
+    // Undefined rather than throwing, and the reason is almost always the
+    // same one: AudioWorklet is exposed only in a secure context, so a page
+    // served over plain http has no `audioWorklet` at all.
+    throw new Error(
+      'crate: this AudioContext has no audioWorklet. AudioWorklet requires a secure context (https or localhost).',
+    );
+  }
+  const failures: string[] = [];
+  for (const url of urls) {
+    try {
+      await context.audioWorklet.addModule(url);
+      return url;
+    } catch (error) {
+      const scheme = url.slice(0, url.indexOf(':') + 1) || url;
+      const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      failures.push(`${scheme || 'url'} ${reason}`);
+    }
+  }
+  throw new Error(`crate: no ${what} URL was accepted (${urls.length} tried).\n  ` + failures.join('\n  '));
+}
+
+/**
  * Fuses an ASL graph into one AudioWorkletProcessor
  * (worklet/defineVoiceProcessor.ts). One worklet per voice. `AudioMaterial.bind`
  * calls `createVoice` once per `polyphony` slot.
@@ -186,16 +225,44 @@ export class WebAudioRenderer {
   }
 
   /**
-   * Loads the worklet module without creating a voice.
-   *
-   * `createVoice` does this for you. It is public because the module carries
-   * more than voices: `crate-foa-encoder` is registered by the same bundle,
-   * and a host that wants a spatial source before it wants an instrument
-   * would otherwise have to create a throwaway voice to get the processor
-   * registered. Idempotent, and safe to await repeatedly.
+   * Loads the worklet module without creating a voice. `createVoice` does
+   * this for you; it is public for a host that wants the module compiled
+   * ahead of the first note. Idempotent, and safe to await repeatedly.
    */
   ensureWorkletLoaded(): Promise<void> {
     return this.ensureModuleLoaded();
+  }
+
+  /**
+   * Loads a worklet add-on into this renderer's AudioContext, once per
+   * context however many renderers ask. Add-ons are the optional pieces kept
+   * out of the voice worklet so apps that do not use them do not pay for
+   * them: `foaEncoderAddon` before creating a spatial source node,
+   * `irKernelAddon` (which `irPlugin` loads for you), or a host's own module
+   * calling `registerKernelFactory`.
+   *
+   * `url` overrides the add-on's bundled source with a served file, such as
+   * `audiocrate/worklet/foa`, for a host whose Content-Security-Policy
+   * refuses blob and data URLs, or that wants readable frames in devtools.
+   */
+  async loadAddon(addon: WorkletAddon, url?: string | readonly string[]): Promise<void> {
+    const key = `addon:${addon.name}`;
+    const loads = sharedLoads(this.context);
+    const existing = loads?.get(key);
+    if (existing) {
+      await existing.promise;
+      return;
+    }
+    const urls = url === undefined ? workletAddonUrls(addon) : Array.isArray(url) ? url : [url as string];
+    const promise = addFirstModule(this.context, urls as readonly string[], addon.name);
+    const entry: SharedWorkletLoad = { promise, explicitUrl: url === undefined ? null : urls.join(' | ') };
+    loads?.set(key, entry);
+    try {
+      await promise;
+    } catch (error) {
+      if (loads?.get(key) === entry) loads.delete(key);
+      throw error;
+    }
   }
 
   private ensureModuleLoaded(): Promise<void> {
@@ -242,39 +309,9 @@ export class WebAudioRenderer {
     }
   }
 
-  /**
-   * Tries each candidate URL until one loads.
-   *
-   * Every failure is kept and reported together. A host that gets here has a
-   * page with no audio and needs to know what each attempt actually said,
-   * because "addModule failed" on its own has sent more than one person
-   * looking at their DSP.
-   */
+  /** Loads the voice worklet from the first candidate URL that works (`addFirstModule`). */
   private async loadModule(): Promise<void> {
-    if (!this.context.audioWorklet) {
-      // Undefined rather than throwing, and the reason is almost always the
-      // same one: AudioWorklet is exposed only in a secure context, so a page
-      // served over plain http has no `audioWorklet` at all.
-      throw new Error(
-        'crate: this AudioContext has no audioWorklet. AudioWorklet requires a secure context (https or localhost).',
-      );
-    }
-    const failures: string[] = [];
-    for (const url of this.workletUrls) {
-      try {
-        await this.context.audioWorklet.addModule(url);
-        this.loadedWorkletUrl = url;
-        return;
-      } catch (error) {
-        const scheme = url.slice(0, url.indexOf(':') + 1) || url;
-        const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-        failures.push(`${scheme || 'url'} ${reason}`);
-      }
-    }
-    throw new Error(
-      `crate: no worklet URL was accepted (${this.workletUrls.length} tried).\n  ` +
-        failures.join('\n  '),
-    );
+    this.loadedWorkletUrl = await addFirstModule(this.context, this.workletUrls, 'worklet');
   }
 
   /**
@@ -377,6 +414,7 @@ export class WebAudioRenderer {
       },
       sendKernel: (slot: string, message: unknown) =>
         node.port.postMessage({ type: 'kernelMessage', slot, message }),
+      loadAddon: (addon: WorkletAddon) => this.loadAddon(addon),
       midiNoteOn: (note: number, velocity: number, when?: number) =>
         node.port.postMessage({ type: 'midiNoteOn', note, velocity, when }),
       midiNoteOff: (note: number, when?: number) => node.port.postMessage({ type: 'midiNoteOff', note, when }),

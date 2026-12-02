@@ -142,7 +142,7 @@ function isPooledInstrument(material: AudioMaterial, registry: AudioMaterialRegi
  * already established). `ScenePlayback.start()` only connects these
  * pre-built voices into the graph, a synchronous operation.
  *
- * No cache invalidation, same contract as `AudioScene.prepareTrackInserts`:
+ * No cache invalidation, same contract as `bakeTrackInserts`:
  * call again after changing a track's materials/instrument, before the next
  * `play()`.
  */

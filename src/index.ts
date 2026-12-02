@@ -155,6 +155,9 @@ export { defineCrateVoiceProcessor } from './renderers/worklet/defineVoiceProces
  * scheme a given browser accepted.
  */
 export { crateWorkletUrls, CRATE_WORKLET_SOURCE } from './renderers/worklet/workletUrls';
+export { workletAddonUrls, type WorkletAddon } from './renderers/worklet/addons';
+export { registerKernelFactory } from './renderers/worklet/sharedKernels';
+export { irKernelAddon } from './renderers/kernels/irAddon';
 export type {
   KernelProcessor,
   KernelBindings,
@@ -849,6 +852,7 @@ export {
   defineCrateFoaEncoder,
   FOA_ENCODER_PROCESSOR,
   FOA_CHANNELS,
+  foaEncoderAddon,
   type SpatialDecodeMode,
   type SpatialBusOptions,
   type NamedSpatialPosition,

@@ -203,8 +203,10 @@ whole capability surface and a structured message is not something an
 integer signature can carry, so `onMessage` only exists for a kernel
 compiled into a renderer build. A portable kernel is configured entirely by
 numbers. DSP that needs a buffer handed to it (a convolver is the obvious
-case) needs a composed renderer build. Audiocrate's IR convolver ships inside
-the renderer for that reason.
+case) needs a kernel compiled for the worklet: either a composed renderer build,
+or a worklet add-on that calls `registerKernelFactory(slot, factory)` and is
+loaded with `renderer.loadAddon(addon)`. Audiocrate's IR convolver is the
+second kind (`irKernelAddon`), which `irPlugin` loads on first use.
 
 ## Reporting
 

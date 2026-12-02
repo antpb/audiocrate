@@ -32,18 +32,22 @@ import {
   type TransportSnapshot,
 } from '../../asl/transportNodes';
 import type { KernelFactoryMap, KernelProcessor } from '../kernel';
-import { IR_KERNEL_SLOT, irKernelFactory } from '../kernels/irKernel';
 import { WASM_KERNEL_SLOT, isWasmKernelPayload, wasmKernelFactory } from '../kernels/wasmKernel';
-import { defineCrateFoaEncoder } from '../../spatial/worklet/defineFoaEncoder';
 import { registerProcessorOnce } from './registerOnce';
+import { sharedKernelFactories } from './sharedKernels';
 
 /**
- * Kernels that belong in every crate worklet. IR is a primitive, not a
- * plugin. `wasm` is the portable kernel: not DSP of its own, but the loader
- * that lets an AudioMaterial ship DSP this bundle was never built with.
+ * Kernels that belong in every crate worklet. Only one: `wasm`, the portable
+ * kernel, which is not DSP of its own but the loader that lets an
+ * AudioMaterial ship DSP this bundle was never built with.
+ *
+ * Everything else is an add-on. IR convolution and the FOA spatial encoder
+ * used to be built in, which charged every real-time app for both. They are
+ * now worklet add-on modules (`irKernelAddon`, `foaEncoderAddon`) that load
+ * beside this processor and register into the same realm. See
+ * `sharedKernels.ts`.
  */
 const CORE_KERNELS: KernelFactoryMap = {
-  [IR_KERNEL_SLOT]: irKernelFactory,
   [WASM_KERNEL_SLOT]: wasmKernelFactory,
 };
 
@@ -162,12 +166,6 @@ export function defineCrateVoiceProcessor(
   processorName: string,
   kernels: KernelFactoryMap = {},
 ): void {
-  // Every crate worklet carries the spatial encoder. A host that adds kernels
-  // writes its own entry calling this factory, and `SpatialBus` failing to
-  // find `crate-foa-encoder` in that build would be a confusing way to learn
-  // that spatial audio is a separate opt-in. Registering it here is
-  // idempotent, so a host may also call `defineCrateFoaEncoder` itself.
-  defineCrateFoaEncoder();
   const factories: KernelFactoryMap = { ...CORE_KERNELS, ...kernels };
   class CrateVoiceProcessor extends AudioWorkletProcessor {
     private readonly voice: CompiledVoice;
@@ -347,12 +345,18 @@ export function defineCrateVoiceProcessor(
       // module itself is the DSP, and an AudioMaterial can name its own slot
       // without anyone rebuilding this worklet. That fallback is the whole
       // point of the portable format.
-      const factory = factories[slot] ?? (isWasmKernelPayload(payload) ? wasmKernelFactory : undefined);
+      // Built-in factories first, then any a worklet add-on registered into
+      // this realm (`sharedKernels.ts`), read now rather than at definition
+      // so an add-on loaded after this processor still counts.
+      const shared = sharedKernelFactories();
+      const factory =
+        factories[slot] ?? shared[slot] ?? (isWasmKernelPayload(payload) ? wasmKernelFactory : undefined);
       if (!factory) {
+        const available = [...new Set([...Object.keys(factories), ...Object.keys(shared)])];
         throw new Error(
-          `no kernel registered for slot "${slot}" in this worklet build, and the payload is not a portable WASM kernel (available: ${
-            Object.keys(factories).join(', ') || 'none'
-          })`,
+          `no kernel registered for slot "${slot}" in this worklet realm, and the payload is not a portable WASM kernel (available: ${
+            available.join(', ') || 'none'
+          }). If the slot comes from an add-on, load it with renderer.loadAddon() first.`,
         );
       }
       this.state.kernels?.get(slot)?.dispose?.();

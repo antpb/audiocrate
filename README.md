@@ -138,20 +138,39 @@ fails the build.
 
 ## Size
 
-Minified, bundled by esbuild from the published tarball. Run
-`node scripts/measure-size.mjs` to reproduce. The imports behind each row
-are in that script.
+Initial load, minified and gzipped, bundled by esbuild with code splitting
+from the published tarball. Run `node scripts/measure-size.mjs` to reproduce.
+The imports behind each row are in that script.
 
-| What you import | Bundled |
-|---|---|
-| `audiocrate/theory` alone | 1.1 KB |
-| Scene graph plus offline rendering | 89 KB |
-| Everything including real-time audio | 228 KB |
+| What you import | Minified | Gzip |
+|---|---|---|
+| `audiocrate/theory` alone | 1.1 KB | 0.6 KB |
+| Authoring AudioMaterials, no audio | 15 KB | 4.9 KB |
+| Scene playing clips, no materials | 38 KB | 12 KB |
+| Real-time AudioMaterials, no scene | 73 KB | 24 KB |
+| Scene graph plus offline rendering | 88 KB | 29 KB |
+| Everything including real-time audio | 106 KB | 35 KB |
 
-The AudioWorklet is 131 KB of that last row. A worklet realm cannot import,
-so it carries the whole interpreter as a string and minifying does not
-shrink it. Apps that never play real-time audio tree-shake it away. That
-is the difference between the second row and the third.
+You pay for what you import. The AudioWorklet is 54 KB (18 KB gzip) of
+every real-time row: a worklet realm cannot import, so it carries the whole
+ASL interpreter as one string. It is minified before it is inlined, because
+your minifier cannot shrink a string. Apps that never play AudioMaterials in
+real time tree-shake it away.
+
+Optional audio-thread pieces are worklet add-ons, loaded beside the voice
+worklet only by apps that use them:
+
+| Add-on | Size | Loaded by |
+|---|---|---|
+| `irKernelAddon` (IR convolution) | 3.9 KB | `irPlugin`, automatically |
+| `foaEncoderAddon` (spatial source) | 2.2 KB | you: `await renderer.loadAddon(foaEncoderAddon)` |
+
+Your own kernels can ship the same way: a module that calls
+`registerKernelFactory(slot, factory)`, loaded with `renderer.loadAddon`.
+
+The offline interpreter is about 41 KB of the offline row. A scene does not
+import it unless you bake inserts, which you do yourself:
+`scene.setBakedInserts(await bakeTrackInserts(scene.tracks))`.
 
 ## The worklet and your bundler
 
@@ -165,7 +184,10 @@ schemes a worklet may load. There is nothing to configure and no plugin to
 install.
 
 To serve it as a cacheable asset, import `audiocrate/worklet` and pass
-`workletUrl` to `WebAudioRenderer`.
+`workletUrl` to `WebAudioRenderer`. The add-ons are served the same way from
+`audiocrate/worklet/ir` and `audiocrate/worklet/foa`, passed as the second
+argument to `loadAddon`. That file carries a linked sourcemap, so
+it is also the way to debug the DSP with readable frames.
 
 ## Also included
 
@@ -214,7 +236,7 @@ To serve it as a cacheable asset, import `audiocrate/worklet` and pass
 
 ## Status
 
-**0.5.0.** Expect breaking changes in minor versions until 1.0.
+**0.6.0.** Expect breaking changes in minor versions until 1.0.
 
 Known limits: mobile voice budgets are estimated rather than profiled.
 

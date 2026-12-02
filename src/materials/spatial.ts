@@ -3,7 +3,8 @@
  *
  * ## Why these have graphs that ignore most of their params
  *
- * `spatialsource` really runs as `crate-foa-encoder`, an AudioWorkletNode with
+ * `spatialsource` really runs as `crate-foa-encoder` (a worklet add-on, loaded
+ * with `renderer.loadAddon(foaEncoderAddon)`), an AudioWorkletNode with
  * four output channels, and `spatialmaster` really runs as `SpatialBus`, a
  * graph of native gains and panners. Neither is expressible in ASL: ASL voices
  * are mono or stereo, and B-format is four channels that must not be mixed

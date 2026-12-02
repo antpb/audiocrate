@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.6.0
+
+Smaller for apps that only use part of Audiocrate. A real-time app that
+plays AudioMaterials without a scene (procedural sound effects in a game)
+drops from 149 KB to 73 KB minified, 35 KB to 24 KB gzip. A scene that only
+plays clips drops from 83 KB to 38 KB. Everything together drops from 228 KB
+to 106 KB. `node scripts/measure-size.mjs` reproduces every number.
+
+### Changed
+
+- **The worklet is minified.** It reaches every real-time app as an inlined
+  string, which a consumer's minifier cannot shrink, so it shipped at its
+  readable size: 131 KB. It is now 54 KB (18 KB gzip). Output is
+  bit-identical across all 119 golden graphs. `audiocrate/worklet` and
+  `audiocrate/homecrate/worklet` are minified too, with linked sourcemaps,
+  so devtools still shows the original source. To debug the DSP, pass
+  `workletUrl` pointing at `audiocrate/worklet`.
+- **Breaking: IR convolution and the FOA spatial encoder are worklet
+  add-ons**, no longer built into the voice worklet. `irKernelAddon` (3.9 KB)
+  and `foaEncoderAddon` (2.2 KB) load beside it into the same
+  AudioWorkletGlobalScope with `renderer.loadAddon(addon)`, once per context.
+  `irPlugin` loads its add-on itself, so the IR material needs no change.
+  Creating a `crate-foa-encoder` node now needs
+  `await renderer.loadAddon(foaEncoderAddon)` first;
+  `defineCrateVoiceProcessor` no longer registers the encoder. The editor
+  loads the FOA add-on before it builds spatial nodes. homecrate's worklet
+  keeps the encoder built in, and the add-on stays quiet when that processor
+  is already registered. Served copies are `audiocrate/worklet/ir` and
+  `audiocrate/worklet/foa`.
+- **`registerKernelFactory(slot, factory)`** lets any worklet add-on supply
+  a kernel. The voice processor looks it up at `loadKernel` time, after its
+  own built-in factories, so load order does not matter.
+- **`VoiceHandle.loadAddon(addon)`** (optional on the interface) for a plugin
+  that needs an add-on before its kernel.
+- **Breaking: `AudioScene.prepareTrackInserts(options)` is replaced by
+  `scene.setBakedInserts(await bakeTrackInserts(scene.tracks, options))`.**
+  The method imported the offline interpreter into every scene, 44 KB that
+  an app playing only clips never runs. The scene now takes the baked
+  buffers as an argument and imports nothing to make them.
+- The npm tarball no longer carries `docs/onegraph.jpg` (876 KB) or a stray
+  docs backup file. The README image resolves against the repository.
+
+### Measuring
+
+- `scripts/measure-size.mjs` bundles with code splitting and reports the
+  initial load plus gzip. It adds three profiles: authoring materials with no
+  audio, a scene playing clips, and real-time materials with no scene.
+
 ## 0.5.0
 
 hc_dynEQ gains the AU's FINISH limiter. It stays off unless a project turns

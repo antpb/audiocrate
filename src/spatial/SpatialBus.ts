@@ -4,7 +4,8 @@
  *
  * ## What this is for
  *
- * `crate-foa-encoder` turns each source into four channels that carry its
+ * `crate-foa-encoder` (the `foaEncoderAddon` worklet add-on, which a host loads
+ * with `renderer.loadAddon`) turns each source into four channels that carry its
  * direction. Adding two of those is adding four channels, so this class needs
  * no registry of connected sources and no side channel to learn where they
  * are: `bus.input` is an ordinary summing node that happens to be four wide.

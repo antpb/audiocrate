@@ -63,3 +63,4 @@ export {
   FOA_ENCODER_PROCESSOR,
   FOA_CHANNELS,
 } from './worklet/defineFoaEncoder';
+export { foaEncoderAddon } from './worklet/foaAddon';

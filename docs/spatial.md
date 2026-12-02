@@ -42,12 +42,12 @@ sources, and so does one decode.
 ## Placing a source
 
 ```ts
-import { crateWorkletUrls, FOA_ENCODER_PROCESSOR, SpatialBus } from 'audiocrate';
+import { WebAudioRenderer, foaEncoderAddon, FOA_ENCODER_PROCESSOR, SpatialBus } from 'audiocrate';
 
 const ctx = new AudioContext();
-for (const url of crateWorkletUrls()) {
-  try { await ctx.audioWorklet.addModule(url); break; } catch { /* next scheme */ }
-}
+// The encoder is a worklet add-on, kept out of the voice worklet so apps
+// without spatial audio do not pay for it. Load it once per context.
+await new WebAudioRenderer(ctx).loadAddon(foaEncoderAddon);
 
 const bus = new SpatialBus(ctx);
 bus.output.connect(ctx.destination);

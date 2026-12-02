@@ -8,7 +8,6 @@ import type { AudioMaterial } from './graph/AudioMaterial';
 import { planScenePlayback } from './playback/plan';
 import { MidiPlayback, type MidiVoiceTarget } from './playback/MidiPlayback';
 import { ScenePlayback } from './playback/ScenePlayback';
-import { bakeTrackInserts, type BakeTrackInsertsOptions } from './playback/bakeInserts';
 import {
   prepareLiveVoices,
   disposeLiveVoices,
@@ -119,15 +118,29 @@ export class AudioScene implements TransportHost {
   }
 
   /**
-   * Bakes every track's AudioMaterial chain into wet clip buffers that
-   * `beginPlayback` schedules instead of the dry ones. Offline-bake before
-   * scheduling, because `transport.play()` stays synchronous and cannot
-   * await WASM setup itself. Must be called (again, if state changed)
-   * before the next `play()`; there is no automatic cache invalidation.
-   * See `playback/bakeInserts.ts`.
+   * Installs wet clip buffers that `beginPlayback` schedules instead of the
+   * dry ones, keyed by clip id. Produce them with `bakeTrackInserts`:
+   *
+   * ```ts
+   * scene.setBakedInserts(await bakeTrackInserts(scene.tracks, options));
+   * ```
+   *
+   * Bake before scheduling, because `transport.play()` stays synchronous and
+   * cannot await WASM setup itself. Bake again (if state changed) before the
+   * next `play()`; there is no automatic cache invalidation. Pass an empty
+   * map to play everything dry again.
+   *
+   * The scene does not bake for you, on purpose. Baking runs the ASL
+   * interpreter offline, which is most of Audiocrate's code by weight, and a
+   * scene that imported it would charge every app that only plays clips (a
+   * game's sound effects, a sample player) for an interpreter it never calls.
+   * A lazy `import()` would fix that for Rollup and webpack but not for
+   * esbuild's code splitting, which hoists the interpreter into a chunk every
+   * entry loads. Taking the result as an argument costs nothing in any
+   * bundler.
    */
-  async prepareTrackInserts(options: BakeTrackInsertsOptions = {}): Promise<void> {
-    this.bakedInserts = await bakeTrackInserts(this.trackList, options);
+  setBakedInserts(baked: ReadonlyMap<number, AudioBufferLike>): void {
+    this.bakedInserts = new Map(baked);
   }
 
   /**
@@ -136,10 +149,10 @@ export class AudioScene implements TransportHost {
    * `transport.play()` instead of being baked into a static buffer: needed
    * for real-time automation and MIDI-driven instruments, which a baked
    * buffer cannot support (nothing to write automation into once it is
-   * rendered). `prepareTrackInserts` remains the path for offline or
+   * rendered). `bakeTrackInserts` with `setBakedInserts` remains the path for offline or
    * non-interactive rendering. Must be called (again,
    * if tracks/materials/instrument changed) before the next `play()`, for
-   * the same "no await inside sync play()" reason as `prepareTrackInserts`.
+   * the same "no await inside sync play()" reason as `bakeTrackInserts`.
    * Disposes any previously-prepared live voices first.
    */
   async prepareLiveVoices(

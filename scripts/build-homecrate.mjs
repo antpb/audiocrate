@@ -68,6 +68,10 @@ async function main() {
     entryPoints: [resolve(pkg, 'examples/homecrate/worklet/homecrate-voice-processor.ts')],
     outfile: resolve(out, 'voice-processor.js'),
     bundle: true,
+    // A served file: minified for the download, with a linked map so devtools
+    // still shows the original source. Same reasoning as build-worklet.mjs.
+    minify: true,
+    sourcemap: 'linked',
     format: 'esm',
     platform: 'browser',
     target: 'es2022',

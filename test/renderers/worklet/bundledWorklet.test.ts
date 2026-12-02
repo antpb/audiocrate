@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
-import { bundleWorklet, renderGeneratedModule, GENERATED_TS } from '../../../scripts/build-worklet.mjs';
+import { bundleWorklet, renderGeneratedModule, GENERATED_TS, WORKLETS } from '../../../scripts/build-worklet.mjs';
 import { CRATE_WORKLET_SOURCE, crateWorkletUrls } from '../../../src/renderers/worklet/workletUrls';
 
 describe('the bundled worklet', () => {
@@ -27,6 +27,15 @@ describe('the bundled worklet', () => {
     ).toBe(true);
   }, 30_000);
 
+  // The add-ons are generated string modules too, with the same staleness risk.
+  for (const worklet of WORKLETS.slice(1)) {
+    it(`${worklet.label} matches what the current sources bundle to`, async () => {
+      const fresh = renderGeneratedModule(await bundleWorklet(worklet), worklet);
+      const onDisk = await readFile(worklet.generated, 'utf8');
+      expect(onDisk === fresh, `${worklet.generated} is stale. Run \`npm run build:worklet\`.`).toBe(true);
+    }, 30_000);
+  }
+
   it('registers the processor crate asks for by default', () => {
     // The renderer defaults to the name 'crate-voice-processor'. If the entry
     // ever registered something else, every default-constructed renderer would
@@ -38,7 +47,7 @@ describe('the bundled worklet', () => {
   it('carries the interpreter rather than a stub', () => {
     // A bundling mistake that resolves the ASL interpreter to an empty module
     // would still produce a file that registers a processor. Size is a crude
-    // but effective guard: the real bundle is ~90 KB.
+    // but effective guard: the real bundle is ~60 KB minified.
     expect(CRATE_WORKLET_SOURCE.length).toBeGreaterThan(40_000);
   });
 
